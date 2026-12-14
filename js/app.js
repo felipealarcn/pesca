@@ -1,4 +1,6 @@
 import * as DB from './db.js';
+import { nubeActiva, subirLote } from './nube.js';
+const VERSION = '1.3';
 
 /* ---------- utilidades ---------- */
 const $app = document.getElementById('app');
@@ -79,6 +81,7 @@ const vivas = () => personas.filter(p => !p.eliminado);
 async function cargar() {
   [personas, visitas, actividades] = await Promise.all([DB.todos('personas'), DB.todos('visitas'), DB.todos('actividades')]);
   actividades.sort((a, b) => a.creado - b.creado);
+  programarSubida();
 }
 async function ajuste(k, v) { M[k] = v; await DB.guardarMeta(k, v); }
 async function guardarPersona(p) { p.actualizado = Date.now(); await DB.poner('personas', p); await cargar(); }
@@ -108,8 +111,10 @@ function confirmar(titulo, texto, si, peligro = false) {
 }
 
 /* ---------- navegación ---------- */
-let cur = null, sentinel = false;
+let cur = null, sentinel = false, hayNueva = false;
 function go(nombre, arg) {
+  // Si hay versión nueva, se recarga solo al pasar por una pantalla segura (nunca en medio de un registro).
+  if (hayNueva && ['inicio', 'personas', 'mas'].includes(nombre)) { location.reload(); return; }
   window.scrollTo(0, 0); $toast.classList.remove('ver');
   cur = { nombre, arg };
   const v = VISTAS[nombre](arg);
@@ -216,9 +221,7 @@ VISTAS.inicio = () => {
   const act = actividadActual(), vv = vivas().filter(p => p.actividadId === act.id);
   const porVisitar = vv.filter(p => p.estado === 'por_visitar').length;
   const hoy = vv.filter(p => esHoy(p.creado)).length;
-  const sin = pendientesRespaldo();
   const ios = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone && !M.ocultarInstalar;
-  const atrasado = sin > 0 && (Date.now() - (M.ultimoRespaldo || M.primerUso || Date.now())) > 24 * 3600e3;
   return { titulo: 'Pesca', tabs: true, tab: 'inicio', body: h('div', { class: 'pila' },
     h('div', { class: 'card fila', style: 'align-items:center' },
       h('div', { style: 'flex:1' }, h('div', { class: 'suave' }, 'Actividad actual'), h('div', { class: 't' }, act.nombre)),
@@ -226,11 +229,7 @@ VISTAS.inicio = () => {
     h('button', { class: 'btn prim gigante', onclick: () => go(M.rapido ? 'rapido' : 'registrar') }, ico('mas2'), 'Registrar persona'),
     h('button', { class: 'btn', onclick: () => { F.filtro = 'por_visitar'; F.todas = false; go('personas'); } }, ico('lista'), `Por visitar (${porVisitar})`),
     h('div', { class: 'card suave' }, `Hoy: ${hoy} · En total: ${vv.length} persona${vv.length === 1 ? '' : 's'}`),
-    sin === 0
-      ? h('div', { class: 'card ok' }, h('span', { class: 't' }, 'Todo respaldado ✓'), h('div', { class: 'suave' }, 'Tus registros están guardados en este teléfono y en tu último respaldo.'))
-      : h('div', { class: 'card aviso' }, h('div', { class: 't' }, `${sin} cambio${sin === 1 ? '' : 's'} sin respaldo`),
-          h('div', { class: 'suave', style: 'margin:.2rem 0 .6rem' }, atrasado ? 'Pasó más de un día. Cuando puedas, guarda un respaldo y envíaselo al coordinador.' : 'Cuando puedas, guarda un respaldo y envíaselo al coordinador.'),
-          h('button', { class: 'btn pet', onclick: () => exportarRespaldo() }, ico('bajar'), 'Guardar respaldo')),
+    tarjetaEstado(),
     ios && h('div', { class: 'card' }, h('div', { class: 't' }, 'Para tenerla como app'), h('p', { class: 'suave' }, 'En Safari toca el botón Compartir (cuadrito con flecha) y luego «Añadir a pantalla de inicio».'),
       h('button', { class: 'btn', onclick: async () => { await ajuste('ocultarInstalar', true); go('inicio'); } }, 'Entendido'))) };
 };
@@ -444,8 +443,9 @@ VISTAS.mas = () => {
       h('div', {}, h('a', { href: '#', style: 'color:var(--pet);font-weight:700', onclick: e => { e.preventDefault(); cambiarNombre(); } }, 'Cambiar mi nombre'))),
     h('h3', {}, 'Actividad'),
     fila('bandera', actividadActual().nombre, actividades.length > 1 ? 'Toca para cambiar' : 'Toca para ver o crear otra', elegirActividad),
-    h('h3', {}, 'Respaldo y datos'),
-    fila('bajar', 'Guardar respaldo', 'Un archivo con todo, para enviar por WhatsApp o correo', exportarRespaldo),
+    h('h3', {}, nubeActiva() ? 'Datos en internet' : 'Datos'),
+    nubeActiva() && fila('subir', 'Subir ahora', nPend() ? `${nPend()} por subir` : 'Todo está subido', () => { if (!navigator.onLine) aviso('Sin internet por ahora. Se subirá solo.'); else sincronizar(); }),
+    fila('bajar', 'Copia en archivo', 'Por si acaso: un archivo para guardar o enviar por WhatsApp', exportarRespaldo),
     fila('subir', 'Abrir un respaldo', 'Une los datos de otro teléfono con los de este', () => arch.click()),
     fila('tabla', 'Planilla para Excel', 'Lista de personas en formato CSV', exportarCSV), arch,
     h('h3', {}, 'Cómo se ve'),
@@ -456,7 +456,7 @@ VISTAS.mas = () => {
       h('span', { class: 'caja' }, ico('tic')), h('span', {}, 'Registro rápido (una sola pantalla)')),
     h('h3', {}, 'Ayuda'),
     fila('ayuda', '¿Cómo uso Pesca?', null, ayuda),
-    h('p', { class: 'suave centro', style: 'margin-top:1.5rem' }, 'Pesca · versión 1 · funciona sin internet')) };
+    h('p', { class: 'suave centro', style: 'margin-top:1.5rem' }, `Pesca · versión ${VERSION} · funciona sin internet`)) };
 };
 
 function ayuda() {
@@ -465,7 +465,7 @@ function ayuda() {
     ['Permiso', 'Antes de guardar, pregúntale a la persona si nos permite anotar sus datos y contactarla.'],
     ['Sin internet', 'No pasa nada: todo se guarda en tu teléfono.'],
     ['Visitar', 'En Personas, toca un nombre para llamar, escribir por WhatsApp o ver cómo llegar. Luego anota la visita.'],
-    ['Respaldo', 'Cuando puedas, ve a Más › Guardar respaldo y envíalo al coordinador. Así los datos quedan a salvo.'],
+    ['Respaldo', 'Los datos se guardan solos en tu teléfono. Cuando haya internet, se suben solos; no tienes que hacer nada.'],
   ];
   const cerrar = hoja(h('h2', {}, '¿Cómo uso Pesca?'), pasos.map(([t, x], i) => h('div', { class: 'visita' }, h('b', {}, `${i + 1}. ${t}`), x)),
     h('button', { class: 'btn prim', onclick: () => cerrar() }, 'Entendido'));
@@ -491,8 +491,48 @@ function nuevaActividad() {
   setTimeout(() => i.focus(), 50);
 }
 
-/* ---------- respaldo, importación y planilla ---------- */
-const pendientesRespaldo = () => {
+/* ---------- subida automática ---------- */
+let subiendo = false, fallo = false, tSubida = null;
+const pendientes = () => {
+  const t = M.ultimaSubida || 0;
+  return { personas: personas.filter(p => p.actualizado > t), visitas: visitas.filter(v => v.actualizado > t), actividades: actividades.filter(a => a.actualizado > t) };
+};
+const nPend = () => { const x = pendientes(); return x.personas.length + x.visitas.length; };
+const repintar = () => { if (cur && cur.nombre === 'inicio') go('inicio'); };
+function programarSubida() { clearTimeout(tSubida); tSubida = setTimeout(sincronizar, 2500); }
+async function sincronizar() {
+  if (!nubeActiva() || subiendo || !navigator.onLine) return;
+  const t0 = Date.now(), x = pendientes();
+  if (!(x.personas.length + x.visitas.length + x.actividades.length)) return;
+  subiendo = true; fallo = false; repintar();
+  try { await subirLote(x, M.dispositivo); await ajuste('ultimaSubida', t0); }
+  catch (e) { fallo = true; }
+  subiendo = false; repintar();
+}
+function tarjetaEstado() {
+  if (!nubeActiva()) {            // sin nube: respaldo por archivo
+    const sin = pendientesArchivo();
+    return sin === 0
+      ? h('div', { class: 'card ok' }, h('span', { class: 't' }, 'Todo guardado ✓'), h('div', { class: 'suave' }, 'Tus registros están guardados en este teléfono.'))
+      : h('div', { class: 'card aviso' }, h('div', { class: 't' }, `${sin} cambio${sin === 1 ? '' : 's'} sin copia`),
+          h('div', { class: 'suave', style: 'margin:.2rem 0 .6rem' }, 'Están seguros en este teléfono. Si quieres, guarda una copia en un archivo.'),
+          h('button', { class: 'btn pet', onclick: () => exportarRespaldo() }, ico('bajar'), 'Guardar copia'));
+  }
+  const n = nPend();
+  if (subiendo) return h('div', { class: 'card aviso' }, h('div', { class: 't' }, 'Subiendo…'), h('div', { class: 'suave' }, 'No cierres la app un momento.'));
+  if (n === 0) return h('div', { class: 'card ok' }, h('span', { class: 't' }, 'Todo guardado y subido ✓'), h('div', { class: 'suave' }, 'Tus registros están a salvo en internet.'));
+  const txt = `${n} registro${n === 1 ? '' : 's'} por subir`;
+  if (!navigator.onLine) return h('div', { class: 'card aviso' }, h('div', { class: 't' }, txt), h('div', { class: 'suave' }, 'Están guardados en este teléfono. Se subirán solos cuando tengas internet.'));
+  return h('div', { class: 'card aviso' }, h('div', { class: 't' }, txt), fallo && h('div', { class: 'suave' }, 'No se pudo subir. Revisa tu señal e intenta de nuevo.'),
+    h('div', { style: 'height:.5rem' }), h('button', { class: 'btn pet', onclick: sincronizar }, ico('subir'), 'Subir ahora'));
+}
+window.addEventListener('online', () => { repintar(); sincronizar(); });
+window.addEventListener('offline', repintar);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sincronizar(); });
+setInterval(sincronizar, 120000);
+
+/* ---------- respaldo en archivo (extra), importación y planilla ---------- */
+const pendientesArchivo = () => {
   const t = M.ultimoRespaldo || 0;
   return personas.filter(p => p.actualizado > t).length + visitas.filter(v => v.actualizado > t).length;
 };
@@ -559,8 +599,16 @@ async function exportarCSV() {
   }
   if (!M.actividad) await ajuste('actividad', actividades[0].id);
   if (!M.primerUso) await ajuste('primerUso', Date.now());
+  if (!M.dispositivo) await ajuste('dispositivo', DB.uid());
   aplicarLetra();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) {
+    const habia = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (habia) hayNueva = true; });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => {
+      r.update().catch(() => {});
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r.update().catch(() => {}); });
+    }).catch(() => {});
+  }
   go(M.nombre ? 'inicio' : 'bienvenida');
 })();
