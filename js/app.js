@@ -157,18 +157,6 @@ function dictado(area) {
   } }, ico('mic'), h('span', {}, 'Hablar para escribir'));
   return b;
 }
-function botonGPS(d, estado) {
-  const pintar = () => { estado.textContent = d.lat != null ? '✓ Ubicación guardada' : ''; };
-  pintar();
-  return h('button', { type: 'button', class: 'btn', onclick: ev => {
-    if (!navigator.geolocation) { aviso('Este teléfono no permite ubicación.'); return; }
-    const b = ev.currentTarget; b.disabled = true; estado.textContent = 'Buscando ubicación…';
-    navigator.geolocation.getCurrentPosition(
-      pos => { d.lat = +pos.coords.latitude.toFixed(6); d.lng = +pos.coords.longitude.toFixed(6); b.disabled = false; pintar(); },
-      () => { b.disabled = false; estado.textContent = 'No se pudo. Escribe la dirección abajo.'; },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
-  } }, ico('gps'), 'Usar mi ubicación actual');
-}
 const necesidadesUI = d => h('div', {}, NECES.map(([k, t]) => opcion(t, d.necesidades.includes(k), on => {
   d.necesidades = on ? [...d.necesidades, k] : d.necesidades.filter(x => x !== k);
 })));
@@ -234,7 +222,7 @@ VISTAS.inicio = () => {
   return { titulo: 'Pesca', tabs: true, tab: 'inicio', body: h('div', { class: 'pila' },
     h('div', { class: 'card fila', style: 'align-items:center' },
       h('div', { style: 'flex:1' }, h('div', { class: 'suave' }, 'Actividad actual'), h('div', { class: 't' }, act.nombre)),
-      h('button', { class: 'btn', style: 'width:auto;min-height:2.8rem', onclick: () => elegirActividad() }, 'Cambiar')),
+      actividades.length > 1 && h('button', { class: 'btn', style: 'width:auto;min-height:2.8rem', onclick: () => elegirActividad() }, 'Cambiar')),
     h('button', { class: 'btn prim gigante', onclick: () => go(M.rapido ? 'rapido' : 'registrar') }, ico('mas2'), 'Registrar persona'),
     h('button', { class: 'btn', onclick: () => { F.filtro = 'por_visitar'; F.todas = false; go('personas'); } }, ico('lista'), `Por visitar (${porVisitar})`),
     h('div', { class: 'card suave' }, `Hoy: ${hoy} · En total: ${vv.length} persona${vv.length === 1 ? '' : 's'}`),
@@ -283,14 +271,10 @@ VISTAS.registrar = () => {
         paso++; pintar();
       });
     } else if (paso === 2) {
-      const est = h('p', { class: 'suave', style: 'min-height:1.4rem;margin:.4rem 0' });
-      const dir = h('input', { type: 'text', value: d.direccion, placeholder: 'Calle, número, sector' });
-      const ref = h('input', { type: 'text', value: d.referencia, placeholder: 'Ej: casa verde, al lado de la feria' });
-      marco('¿Dónde vive?', 'Si no sabes, puedes seguir sin dirección.', h('div', {},
-        botonGPS(d, est), est, campo('Dirección o sector', dir), campo('Referencia para encontrar la casa', ref)),
-      () => { d.direccion = dir.value; d.referencia = ref.value; paso++; pintar(); },
-      (d.direccion || d.lat != null) ? 'Siguiente' : 'Siguiente (sin dirección)');
-      dir.addEventListener('input', () => { d.direccion = dir.value; });
+      const dir = h('textarea', { placeholder: 'Ej: Pasaje Los Aromos 123, casa verde' }); dir.value = d.direccion;
+      marco('¿Dónde vive?', 'Anótala como te la diga la persona. Si no la sabe, puedes seguir.', h('div', {}, campo('Dirección', dir)),
+        () => { d.direccion = dir.value; paso++; pintar(); },
+        'Siguiente');
     } else if (paso === 3) {
       marco('¿Qué necesita?', 'Marca todo lo que corresponda.', necesidadesUI(d), () => {
         if (!d.necesidades.length) { aviso('Marca al menos una opción'); return; } paso++; pintar();
@@ -424,7 +408,7 @@ VISTAS.editar = id => {
   const nota = h('textarea', { oninput: e => { d.nota = e.target.value; } }); nota.value = d.nota || '';
   return { titulo: 'Corregir datos', tabs: false, back: () => go('ficha', id), body: h('div', {},
     campo('Nombre', f('nombre')), campo('Apellido', f('apellido')), campo('Teléfono', f('telefono', 'tel')),
-    campo('Dirección o sector', f('direccion')), campo('Referencia', f('referencia')),
+    campo('Dirección', f('direccion')),
     h('h3', {}, '¿Qué necesita?'), necesidadesUI(d), campo('Nota', nota),
     h('div', { class: 'pie pila' }, h('button', { class: 'btn prim', onclick: async () => {
       if (!d.nombre.trim()) { aviso('Falta el nombre'); return; }
@@ -459,7 +443,7 @@ VISTAS.mas = () => {
     h('div', { class: 'card', style: 'margin-bottom:.8rem' }, h('span', { class: 'suave' }, 'Estás como '), h('b', {}, M.nombre),
       h('div', {}, h('a', { href: '#', style: 'color:var(--pet);font-weight:700', onclick: e => { e.preventDefault(); cambiarNombre(); } }, 'Cambiar mi nombre'))),
     h('h3', {}, 'Actividad'),
-    fila('bandera', actividadActual().nombre, 'Toca para cambiar o crear otra', elegirActividad),
+    fila('bandera', actividadActual().nombre, actividades.length > 1 ? 'Toca para cambiar' : 'Toca para ver o crear otra', elegirActividad),
     h('h3', {}, 'Respaldo y datos'),
     fila('bajar', 'Guardar respaldo', 'Un archivo con todo, para enviar por WhatsApp o correo', exportarRespaldo),
     fila('subir', 'Abrir un respaldo', 'Une los datos de otro teléfono con los de este', () => arch.click()),
@@ -562,9 +546,15 @@ async function exportarCSV() {
 /* ---------- inicio de la app ---------- */
 (async function iniciar() {
   M = await DB.leerMeta(); await cargar();
+  // Chiloé ya no va: se saca si no tiene personas, para que nadie se confunda.
+  const chiloe = actividades.find(a => a.id === 'act-chiloe');
+  if (chiloe && !personas.some(p => p.actividadId === 'act-chiloe') && actividades.length > 1) {
+    await DB.borrar('actividades', 'act-chiloe'); await cargar();
+    if (M.actividad === 'act-chiloe') await ajuste('actividad', 'act-pintana');
+  }
   if (!actividades.length) {
     const t = Date.now();
-    for (const [id, nombre] of [['act-chiloe', 'Avanzada Chiloé'], ['act-pintana', 'La Pintana']]) await DB.poner('actividades', { id, nombre, creado: t + (id === 'act-pintana' ? 1 : 0), actualizado: t });
+    await DB.poner('actividades', { id: 'act-pintana', nombre: 'La Pintana', creado: t, actualizado: t });
     await cargar();
   }
   if (!M.actividad) await ajuste('actividad', actividades[0].id);
