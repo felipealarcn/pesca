@@ -1,6 +1,6 @@
 import * as DB from './db.js';
 import { nubeActiva, subirLote } from './nube.js';
-const VERSION = '1.3';
+const VERSION = '1.4';
 
 /* ---------- utilidades ---------- */
 const $app = document.getElementById('app');

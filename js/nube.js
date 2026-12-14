@@ -1,6 +1,7 @@
 // Subida a la base común. Es un "buzón": la app solo puede ENVIAR registros, no leer los de otros.
-// Mientras url/key estén vacías la subida automática está apagada y la app funciona solo con el teléfono.
-export const NUBE = { url: '', key: '' };
+// La llave es la pública (anon): por diseño solo permite llamar a subir_registros; las tablas no se pueden leer desde la app.
+// Si url/key quedan vacías la subida automática se apaga y la app funciona solo con el teléfono.
+export const NUBE = { url: 'https://tojhscgysikoscikyykz.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRvamhzY2d5c2lrb3NjaWt5eWt6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNTY2OTksImV4cCI6MjExMjgzMjY5OX0.3SvayHaIU5MRugUfF5oJat6CSebePQEyNssQraqbJbw' };
 export const nubeActiva = () => !!(NUBE.url && NUBE.key);
 
 export async function subirLote(x, dispositivo) {
