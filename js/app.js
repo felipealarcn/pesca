@@ -1,6 +1,6 @@
 import * as DB from './db.js';
 import { nubeActiva, subirLote } from './nube.js';
-const VERSION = '1.4';
+const VERSION = '1.5';
 
 /* ---------- utilidades ---------- */
 const $app = document.getElementById('app');
@@ -27,6 +27,7 @@ const ICONOS = {
   personas: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.2c2.7.2 4.5 2.1 4.5 5.8"/>',
   mas: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   mas2: '<path d="M12 5v14M5 12h14"/>',
+  refrescar: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
   tic: '<path d="M4 12.5l5 5L20 6.5"/>',
   tel: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
   chat: '<path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/>',
@@ -225,11 +226,13 @@ VISTAS.inicio = () => {
   return { titulo: 'Pesca', tabs: true, tab: 'inicio', body: h('div', { class: 'pila' },
     h('div', { class: 'card fila', style: 'align-items:center' },
       h('div', { style: 'flex:1' }, h('div', { class: 'suave' }, 'Actividad actual'), h('div', { class: 't' }, act.nombre)),
-      actividades.length > 1 && h('button', { class: 'btn', style: 'width:auto;min-height:2.8rem', onclick: () => elegirActividad() }, 'Cambiar')),
+      actividades.length > 1 && h('button', { class: 'btn', style: 'width:auto;min-height:2.8rem', onclick: () => elegirActividad() }, 'Cambiar'),
+      botonSync()),
     h('button', { class: 'btn prim gigante', onclick: () => go(M.rapido ? 'rapido' : 'registrar') }, ico('mas2'), 'Registrar persona'),
     h('button', { class: 'btn', onclick: () => { F.filtro = 'por_visitar'; F.todas = false; go('personas'); } }, ico('lista'), `Por visitar (${porVisitar})`),
     h('div', { class: 'card suave' }, `Hoy: ${hoy} · En total: ${vv.length} persona${vv.length === 1 ? '' : 's'}`),
-    tarjetaEstado(),
+    vivas().length === 0 && h('div', { class: 'card' }, h('div', { class: 't' }, '¿Primera vez? Es muy fácil'),
+      h('ol', { class: 'pasos' }, h('li', {}, 'Toca el botón azul grande «Registrar persona».'), h('li', {}, 'Responde una pregunta por pantalla.'), h('li', {}, 'Listo: se guarda solo, aunque no haya internet.'))),
     ios && h('div', { class: 'card' }, h('div', { class: 't' }, 'Para tenerla como app'), h('p', { class: 'suave' }, 'En Safari toca el botón Compartir (cuadrito con flecha) y luego «Añadir a pantalla de inicio».'),
       h('button', { class: 'btn', onclick: async () => { await ajuste('ocultarInstalar', true); go('inicio'); } }, 'Entendido'))) };
 };
@@ -242,6 +245,7 @@ VISTAS.registrar = () => {
     go('inicio');
   };
   const volver = () => { if (paso === 0) salir(); else { paso--; pintar(); } };
+  const nom = () => d.nombre.trim().split(/\s+/)[0] || 'la persona';
   const marco = (titulo, ayuda, contenido, sig, textoSig = 'Siguiente') => {
     cont.replaceChildren(
       h('div', { class: 'progreso', 'aria-label': `Paso ${paso + 1} de ${TOTAL}` }, [...Array(TOTAL)].map((_, i) => h('i', { class: i <= paso ? 'on' : '' }))),
@@ -249,6 +253,8 @@ VISTAS.registrar = () => {
       h('h2', {}, titulo), ayuda && h('p', { class: 'suave' }, ayuda), contenido,
       h('div', { class: 'pie pila' }, h('button', { class: 'btn prim', onclick: sig }, textoSig),
         paso > 0 && h('button', { class: 'btn', onclick: volver }, 'Atrás')));
+    const ult = [...cont.querySelectorAll('input[type=text],input[type=tel]')].pop();
+    if (ult) { ult.setAttribute('enterkeyhint', 'next'); ult.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sig(e); } }); }
   };
   const pintar = () => {
     window.scrollTo(0, 0);
@@ -262,7 +268,7 @@ VISTAS.registrar = () => {
       setTimeout(() => n.focus(), 50);
     } else if (paso === 1) {
       const t = h('input', { type: 'tel', inputmode: 'tel', value: d.telefono, placeholder: 'Ej: 9 1234 5678', disabled: d.sinTel });
-      marco('¿Cómo la contactamos?', null, h('div', {},
+      marco(`¿Cómo contactamos a ${nom()}?`, null, h('div', {},
         campo('Teléfono', t), opcion('No tiene teléfono', d.sinTel, on => { d.sinTel = on; t.disabled = on; if (on) t.value = ''; })),
       () => {
         d.telefono = t.value;
@@ -271,11 +277,11 @@ VISTAS.registrar = () => {
       });
     } else if (paso === 2) {
       const dir = h('textarea', { placeholder: 'Ej: Pasaje Los Aromos 123, casa verde' }); dir.value = d.direccion;
-      marco('¿Dónde vive?', 'Anótala como te la diga la persona. Si no la sabe, puedes seguir.', h('div', {}, campo('Dirección', dir)),
+      marco(`¿Dónde vive ${nom()}?`, 'Anótala como te la diga la persona. Si no la sabe, puedes seguir.', h('div', {}, campo('Dirección', dir)),
         () => { d.direccion = dir.value; paso++; pintar(); },
         'Siguiente');
     } else if (paso === 3) {
-      marco('¿Qué necesita?', 'Marca todo lo que corresponda.', necesidadesUI(d), () => {
+      marco(`¿Qué necesita ${nom()}?`, 'Marca todo lo que corresponda.', necesidadesUI(d), () => {
         if (!d.necesidades.length) { aviso('Marca al menos una opción'); return; } paso++; pintar();
       });
     } else {
@@ -332,8 +338,10 @@ VISTAS.exito = id => {
 /* --- personas --- */
 const F = { filtro: 'todos', q: '', todas: false };
 VISTAS.personas = () => {
-  const lista = h('div'), cab = h('div');
-  const FILTROS = [['todos', 'Todas'], ['por_visitar', 'Por visitar'], ['visitado', 'Visitadas'], ['seguimiento', 'Seguimiento'], ['hoy', 'Hoy'], ['mios', 'Mis registros']];
+  const lista = h('div'), info = h('p', { class: 'suave' });
+  const FILTROS = [['todos', 'Todas'], ['por_visitar', 'Por visitar'], ['visitado', 'Visitadas'], ['seguimiento', 'En seguimiento'], ['hoy', 'Registradas hoy'], ['mios', 'Las que yo anoté']];
+  const chips = h('div', { class: 'chips envuelve' }, FILTROS.map(([k, t]) => h('button', { class: 'chip', 'data-k': k, 'aria-pressed': String(F.filtro === k),
+    onclick: () => { F.filtro = k; pintar(); } }, t)));
   const pintar = () => {
     const act = actividadActual(), q = F.q.trim().toLowerCase();
     let L = vivas().filter(p => F.todas || p.actividadId === act.id);
@@ -343,20 +351,20 @@ VISTAS.personas = () => {
     if (q) L = L.filter(p => [nombreCompleto(p), p.telefono, p.direccion, p.referencia].join(' ').toLowerCase().includes(q));
     L.sort((a, b) => b.creado - a.creado);
     lista.replaceChildren(...(L.length ? L.map(tarjeta) : [h('div', { class: 'vacio' }, ico('personas'),
-      h('p', {}, q ? 'No encontramos a nadie con eso.' : 'Aún no hay personas aquí.'))]));
-    cab.replaceChildren(h('div', { class: 'chips' }, FILTROS.map(([k, t]) => h('button', { class: 'chip', 'aria-pressed': String(F.filtro === k),
-      onclick: () => { F.filtro = k; pintar(); } }, t))),
-      h('p', { class: 'suave' }, `${L.length} persona${L.length === 1 ? '' : 's'} · ${F.todas ? 'todas las actividades' : act.nombre} `,
-        h('a', { href: '#', style: 'color:var(--pet);font-weight:700', onclick: e => { e.preventDefault(); F.todas = !F.todas; pintar(); } }, F.todas ? '(solo esta)' : '(ver todas)')));
+      h('p', {}, q ? 'No encontramos a nadie con eso.' : F.filtro === 'todos' ? 'Aún no hay personas registradas.' : 'No hay nadie en esta lista.'),
+      !q && F.filtro === 'todos' && h('button', { class: 'btn prim', onclick: () => go(M.rapido ? 'rapido' : 'registrar') }, ico('mas2'), 'Registrar persona'))]));
+    chips.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === F.filtro)));
+    info.replaceChildren(...[`${L.length} persona${L.length === 1 ? '' : 's'}` + (actividades.length > 1 ? ` · ${F.todas ? 'todas las actividades' : act.nombre} ` : ''),
+      actividades.length > 1 && h('a', { href: '#', style: 'color:var(--pet);font-weight:700', onclick: e => { e.preventDefault(); F.todas = !F.todas; pintar(); } }, F.todas ? '(solo esta)' : '(ver todas)')].filter(Boolean));
   };
   const tarjeta = p => h('button', { class: 'persona', onclick: () => go('ficha', p.id) },
     h('div', { class: 'n' }, nombreCompleto(p)),
     h('div', { class: 's' }, p.direccion || p.referencia || (p.lat != null ? 'Ubicación guardada' : 'Sin dirección')),
     h('div', { class: 'pie2' }, estadoChip(p.estado), h('span', { class: 'tag' }, p.necesidades.filter(n => n !== 'datos').slice(0, 2).map(nombreNecesidad).join(' · '))));
-  const buscar = h('input', { type: 'search', placeholder: 'Buscar por nombre, teléfono o sector', value: F.q, 'aria-label': 'Buscar' });
+  const buscar = h('input', { type: 'search', placeholder: 'Buscar por nombre o teléfono', value: F.q, 'aria-label': 'Buscar' });
   buscar.addEventListener('input', () => { F.q = buscar.value; pintar(); });
   pintar();
-  return { titulo: 'Personas', tabs: true, tab: 'personas', body: h('div', {}, buscar, h('div', { style: 'height:.6rem' }), cab, lista) };
+  return { titulo: 'Personas', tabs: true, tab: 'personas', body: h('div', {}, buscar, h('div', { style: 'height:.6rem' }), chips, info, lista) };
 };
 
 /* --- ficha --- */
@@ -444,7 +452,7 @@ VISTAS.mas = () => {
     h('h3', {}, 'Actividad'),
     fila('bandera', actividadActual().nombre, actividades.length > 1 ? 'Toca para cambiar' : 'Toca para ver o crear otra', elegirActividad),
     h('h3', {}, nubeActiva() ? 'Datos en internet' : 'Datos'),
-    nubeActiva() && fila('subir', 'Subir ahora', nPend() ? `${nPend()} por subir` : 'Todo está subido', () => { if (!navigator.onLine) aviso('Sin internet por ahora. Se subirá solo.'); else sincronizar(); }),
+    nubeActiva() && fila('subir', 'Actualizar ahora', nPend() ? `${nPend()} por subir` : 'Nada por subir', manual),
     fila('bajar', 'Copia en archivo', 'Por si acaso: un archivo para guardar o enviar por WhatsApp', exportarRespaldo),
     fila('subir', 'Abrir un respaldo', 'Une los datos de otro teléfono con los de este', () => arch.click()),
     fila('tabla', 'Planilla para Excel', 'Lista de personas en formato CSV', exportarCSV), arch,
@@ -492,44 +500,42 @@ function nuevaActividad() {
 }
 
 /* ---------- subida automática ---------- */
-let subiendo = false, fallo = false, tSubida = null;
+let subiendo = false, fallo = false, tSubida = null, tOk = 0;
 const pendientes = () => {
   const t = M.ultimaSubida || 0;
   return { personas: personas.filter(p => p.actualizado > t), visitas: visitas.filter(v => v.actualizado > t), actividades: actividades.filter(a => a.actualizado > t) };
 };
 const nPend = () => { const x = pendientes(); return x.personas.length + x.visitas.length; };
 const repintar = () => { if (cur && cur.nombre === 'inicio') go('inicio'); };
-function programarSubida() { clearTimeout(tSubida); tSubida = setTimeout(sincronizar, 2500); }
-async function sincronizar() {
+function programarSubida() { clearTimeout(tSubida); tSubida = setTimeout(() => sincronizar(), 2500); }
+async function sincronizar(avisar) {
   if (!nubeActiva() || subiendo || !navigator.onLine) return;
   const t0 = Date.now(), x = pendientes();
   if (!(x.personas.length + x.visitas.length + x.actividades.length)) return;
   subiendo = true; fallo = false; repintar();
-  try { await subirLote(x, M.dispositivo); await ajuste('ultimaSubida', t0); }
-  catch (e) { fallo = true; }
+  try { await subirLote(x, M.dispositivo); await ajuste('ultimaSubida', t0); tOk = Date.now(); setTimeout(repintar, 3100); }
+  catch (e) { fallo = true; if (avisar === true) aviso('No se pudo subir. Revisa tu señal e intenta de nuevo.'); }
   subiendo = false; repintar();
 }
-function tarjetaEstado() {
-  if (!nubeActiva()) {            // sin nube: respaldo por archivo
-    const sin = pendientesArchivo();
-    return sin === 0
-      ? h('div', { class: 'card ok' }, h('span', { class: 't' }, 'Todo guardado ✓'), h('div', { class: 'suave' }, 'Tus registros están guardados en este teléfono.'))
-      : h('div', { class: 'card aviso' }, h('div', { class: 't' }, `${sin} cambio${sin === 1 ? '' : 's'} sin copia`),
-          h('div', { class: 'suave', style: 'margin:.2rem 0 .6rem' }, 'Están seguros en este teléfono. Si quieres, guarda una copia en un archivo.'),
-          h('button', { class: 'btn pet', onclick: () => exportarRespaldo() }, ico('bajar'), 'Guardar copia'));
-  }
+function botonSync() {
+  if (!nubeActiva()) return null;
   const n = nPend();
-  if (subiendo) return h('div', { class: 'card aviso' }, h('div', { class: 't' }, 'Subiendo…'), h('div', { class: 'suave' }, 'No cierres la app un momento.'));
-  if (n === 0) return h('div', { class: 'card ok' }, h('span', { class: 't' }, 'Todo guardado y subido ✓'), h('div', { class: 'suave' }, 'Tus registros están a salvo en internet.'));
-  const txt = `${n} registro${n === 1 ? '' : 's'} por subir`;
-  if (!navigator.onLine) return h('div', { class: 'card aviso' }, h('div', { class: 't' }, txt), h('div', { class: 'suave' }, 'Están guardados en este teléfono. Se subirán solos cuando tengas internet.'));
-  return h('div', { class: 'card aviso' }, h('div', { class: 't' }, txt), fallo && h('div', { class: 'suave' }, 'No se pudo subir. Revisa tu señal e intenta de nuevo.'),
-    h('div', { style: 'height:.5rem' }), h('button', { class: 'btn pet', onclick: sincronizar }, ico('subir'), 'Subir ahora'));
+  const mini = (cls, txt, fn, dis) => h('button', { class: 'mini ' + cls, onclick: fn, disabled: dis }, ico('refrescar'), txt);
+  if (subiendo) return mini('', 'Subiendo…', null, true);
+  if (tOk && Date.now() - tOk < 3000) return mini('ok', 'Subido ✓', () => {});
+  if (n > 0) return mini('pend', `${n} por subir`, () => manual());
+  return mini('', 'Actualizar', () => manual());
+}
+function manual() {
+  const n = nPend();
+  if (!navigator.onLine) { aviso(n ? 'Sin internet por ahora. Se subirá solo cuando vuelva.' : 'Sin internet, pero no hay nada pendiente.'); return; }
+  if (!n) { aviso('Todo al día. Nada por actualizar.'); return; }
+  sincronizar(true);
 }
 window.addEventListener('online', () => { repintar(); sincronizar(); });
 window.addEventListener('offline', repintar);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sincronizar(); });
-setInterval(sincronizar, 120000);
+setInterval(() => sincronizar(), 120000);
 
 /* ---------- respaldo en archivo (extra), importación y planilla ---------- */
 const pendientesArchivo = () => {

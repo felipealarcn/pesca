@@ -114,3 +114,11 @@ dl.datos dd{margin:.1rem 0 0;font-size:1.05rem;white-space:pre-wrap;word-break:b
 @media (prefers-reduced-motion:no-preference){.btn,.opcion,.chip{transition:background .12s}}
 
 .btn.pet{background:var(--pet);color:#fff}.btn.prim,.btn.pet{background:var(--pet);color:#fff}.btn.prim:active,.btn.pet:active{background:var(--pet-osc)}
+
+.chips.envuelve{flex-wrap:wrap;overflow:visible;margin:0;padding:.2rem 0 .4rem}
+.mini{display:inline-flex;align-items:center;gap:.4rem;min-height:2.6rem;padding:.4rem .9rem;border-radius:2rem;border:0;background:var(--arena);color:var(--pet);font-weight:700;font-size:.9rem;cursor:pointer;white-space:nowrap}
+.mini svg{width:1.1rem;height:1.1rem}
+.mini.pend{background:#FFF4D6;color:#7A4F00}.mini.ok{background:#E6F4EA;color:#1C5E34}
+.mini[disabled]{opacity:.7}
+ol.pasos{margin:.4rem 0 0;padding-left:1.3rem}ol.pasos li{margin:.3rem 0}
+.vacio .btn{margin-top:1rem}
