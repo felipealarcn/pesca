@@ -1,6 +1,6 @@
 import * as DB from './db.js';
 import { nubeActiva, subirLote, bajarTodo } from './nube.js';
-const VERSION = '1.6';
+const VERSION = '1.6.1';
 
 /* ---------- utilidades ---------- */
 const $app = document.getElementById('app');
@@ -203,7 +203,7 @@ async function guardarConDuplicados(d) {
 const VISTAS = {};
 
 VISTAS.acceso = () => {
-  const inp = h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off', placeholder: 'Código', enterkeyhint: 'go', 'aria-label': 'Código de la iglesia', style: 'text-align:center;letter-spacing:.4em;font-size:1.4rem' });
+  const inp = h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off', placeholder: 'Escribe el código', enterkeyhint: 'go', 'aria-label': 'Código de la iglesia', class: 'codigo' });
   const btn = h('button', { class: 'btn prim' }, 'Entrar');
   const entrar = async () => {
     const c = inp.value.trim(); if (!c) { aviso('Escribe el código'); inp.focus(); return; }
@@ -225,7 +225,7 @@ VISTAS.acceso = () => {
     h('img', { src: 'icons/icon-v3-512.png', alt: 'Logo de Pesca' }),
     h('h2', {}, 'Solo para la iglesia'),
     h('p', {}, 'Escribe el código que te dieron para entrar.'),
-    h('div', { style: 'text-align:left;margin-top:1.2rem' }, inp), btn,
+    h('div', { style: 'margin:1.2rem 0 1rem' }, inp), btn,
     h('p', { class: 'suave' }, 'Se pide una sola vez. Después funciona sin internet.')) };
 };
 

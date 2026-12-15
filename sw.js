@@ -1,4 +1,4 @@
-const CACHE = 'pesca-v8';
+const CACHE = 'pesca-v9';
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/db.js', 'js/nube.js', 'manifest.webmanifest',
   'icons/icon-v3.svg', 'icons/icon-v3-192.png', 'icons/icon-v3-512.png', 'icons/ios-v3.png'];
 self.addEventListener('install', e => {

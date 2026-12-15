@@ -49,7 +49,7 @@ p{margin:.3rem 0 .8rem}
 label.campo{display:block;margin:0 0 1rem}
 label.campo>span{display:block;font-weight:700;margin-bottom:.3rem}
 label.campo>small{display:block;color:var(--suave);margin-top:.25rem;font-size:.85rem}
-input[type=text],input[type=tel],input[type=search],textarea{width:100%;min-height:3.4rem;padding:.7rem .9rem;border:2px solid transparent;border-radius:1rem;background:var(--papel);font-size:1.1rem}
+input[type=text],input[type=tel],input[type=search],input[type=password],textarea{box-sizing:border-box;width:100%;min-height:3.4rem;padding:.7rem .9rem;border:2px solid transparent;border-radius:1rem;background:var(--papel);font-size:1.1rem}
 textarea{min-height:7rem;resize:vertical}
 input:focus,textarea:focus{outline:0;border-color:var(--pet);background:#fff}
 
@@ -122,3 +122,7 @@ dl.datos dd{margin:.1rem 0 0;font-size:1.05rem;white-space:pre-wrap;word-break:b
 .mini[disabled]{opacity:.7}
 ol.pasos{margin:.4rem 0 0;padding-left:1.3rem}ol.pasos li{margin:.3rem 0}
 .vacio .btn{margin-top:1rem}
+
+.codigo{text-align:center;letter-spacing:.5em;font-size:1.6rem;font-weight:700}
+.codigo::placeholder{letter-spacing:normal;font-size:1.1rem;font-weight:400}
+.bienvenida .codigo+.btn,.bienvenida div+.btn{margin-top:1rem}
