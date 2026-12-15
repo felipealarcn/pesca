@@ -126,3 +126,8 @@ ol.pasos{margin:.4rem 0 0;padding-left:1.3rem}ol.pasos li{margin:.3rem 0}
 .codigo{text-align:center;letter-spacing:.5em;font-size:1.6rem;font-weight:700}
 .codigo::placeholder{letter-spacing:normal;font-size:1.1rem;font-weight:400}
 .bienvenida .codigo+.btn,.bienvenida div+.btn{margin-top:1rem}
+
+details.avanzado{margin-top:.6rem}
+details.avanzado>summary{cursor:pointer;padding:.9rem .2rem;font-weight:700;color:var(--pet);list-style:none}
+details.avanzado>summary::-webkit-details-marker{display:none}
+details.avanzado>summary::after{content:' ▾'}

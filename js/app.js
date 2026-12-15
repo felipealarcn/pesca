@@ -1,6 +1,6 @@
 import * as DB from './db.js';
 import { nubeActiva, subirLote, bajarTodo } from './nube.js';
-const VERSION = '1.6.1';
+const VERSION = '1.7';
 
 /* ---------- utilidades ---------- */
 const $app = document.getElementById('app');
@@ -202,33 +202,6 @@ async function guardarConDuplicados(d) {
 /* ---------- vistas ---------- */
 const VISTAS = {};
 
-VISTAS.acceso = () => {
-  const inp = h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off', placeholder: 'Escribe el código', enterkeyhint: 'go', 'aria-label': 'Código de la iglesia', class: 'codigo' });
-  const btn = h('button', { class: 'btn prim' }, 'Entrar');
-  const entrar = async () => {
-    const c = inp.value.trim(); if (!c) { aviso('Escribe el código'); inp.focus(); return; }
-    if (!navigator.onLine) { aviso('Necesitas internet solo esta primera vez.'); return; }
-    btn.disabled = true; btn.textContent = 'Revisando…';
-    try {
-      const d = await bajarTodo(c, 0);
-      await ajuste('codigo', c); await mezclarNube(d);
-      if (nubeActiva() && !M.codigo) go('acceso'); else { go(M.nombre ? 'inicio' : 'bienvenida'); bajar(); }
-    } catch (e) {
-      btn.disabled = false; btn.textContent = 'Entrar';
-      aviso(e.message === 'codigo' ? 'Ese código no es correcto.' : e.message === 'bloqueado' ? 'Demasiados intentos. Espera unos minutos.' : 'No hay conexión. Intenta de nuevo.');
-      inp.select();
-    }
-  };
-  inp.addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
-  btn.addEventListener('click', entrar);
-  return { titulo: 'Pesca', tabs: false, body: h('div', { class: 'bienvenida' },
-    h('img', { src: 'icons/icon-v3-512.png', alt: 'Logo de Pesca' }),
-    h('h2', {}, 'Solo para la iglesia'),
-    h('p', {}, 'Escribe el código que te dieron para entrar.'),
-    h('div', { style: 'margin:1.2rem 0 1rem' }, inp), btn,
-    h('p', { class: 'suave' }, 'Se pide una sola vez. Después funciona sin internet.')) };
-};
-
 VISTAS.bienvenida = () => {
   const inp = h('input', { type: 'text', autocomplete: 'given-name', placeholder: 'Tu nombre', enterkeyhint: 'go' });
   const entrar = async () => {
@@ -255,7 +228,7 @@ VISTAS.inicio = () => {
       h('div', { style: 'flex:1' }, h('div', { class: 'suave' }, 'Actividad actual'), h('div', { class: 't' }, act.nombre)),
       actividades.length > 1 && h('button', { class: 'btn', style: 'width:auto;min-height:2.8rem', onclick: () => elegirActividad() }, 'Cambiar'),
       botonSync()),
-    h('button', { class: 'btn prim gigante', onclick: () => go(M.rapido ? 'rapido' : 'registrar') }, ico('mas2'), 'Registrar persona'),
+    h('button', { class: 'btn prim gigante', onclick: () => go('registrar') }, ico('mas2'), 'Registrar persona'),
     h('button', { class: 'btn', onclick: () => { F.filtro = 'por_visitar'; F.todas = false; go('personas'); } }, ico('lista'), `Por visitar (${porVisitar})`),
     h('div', { class: 'card suave' }, `Hoy: ${hoy} · En total: ${vv.length} persona${vv.length === 1 ? '' : 's'}`),
     vivas().length === 0 && h('div', { class: 'card' }, h('div', { class: 't' }, '¿Primera vez? Es muy fácil'),
@@ -328,24 +301,6 @@ VISTAS.registrar = () => {
 };
 
 /* --- registro rápido: una sola pantalla --- */
-VISTAS.rapido = () => {
-  const d = nuevoBorrador();
-  const n = h('input', { type: 'text', autocapitalize: 'words', placeholder: 'Nombre' });
-  const t = h('input', { type: 'tel', inputmode: 'tel', placeholder: 'Teléfono' });
-  return { titulo: 'Registro rápido', tabs: false, back: () => go('inicio'), body: h('div', {},
-    campo('Nombre', n), campo('Teléfono', t),
-    h('h3', {}, '¿Qué necesita?'), necesidadesUI(d),
-    opcion('La persona aceptó que guardemos sus datos.', false, on => { d.consent = on; }),
-    h('div', { class: 'pie pila' }, h('button', { class: 'btn prim', onclick: async ev => {
-      d.nombre = n.value; d.telefono = t.value;
-      if (!d.nombre.trim()) { aviso('Falta el nombre'); n.focus(); return; }
-      if (digitos(d.telefono).length < 8) { d.sinTel = true; if (d.telefono.trim()) { aviso('Revisa el teléfono'); t.focus(); return; } }
-      if (!d.necesidades.length) { aviso('Marca al menos una opción'); return; }
-      if (!d.consent) { aviso('Pídele permiso a la persona y marca la casilla'); return; }
-      ev.currentTarget.disabled = true; await guardarConDuplicados(d);
-    } }, 'Guardar'))) };
-};
-
 VISTAS.exito = id => {
   const p = personas.find(x => x.id === id);
   const deshacer = h('button', { class: 'btn peligro' }, 'Deshacer (10)');
@@ -358,7 +313,7 @@ VISTAS.exito = id => {
   return { titulo: 'Guardado', tabs: false, body: h('div', { class: 'pila' },
     h('div', { class: 'exito' }, h('div', { class: 'tic' }, ico('tic')), h('h2', {}, 'Guardado ✓'),
       h('p', {}, p ? `Se registró a ${nombreCompleto(p)} en ${actividadActual().nombre}.` : '')),
-    h('button', { class: 'btn prim', onclick: () => go(M.rapido ? 'rapido' : 'registrar') }, ico('mas2'), 'Registrar otra persona'),
+    h('button', { class: 'btn prim', onclick: () => go('registrar') }, ico('mas2'), 'Registrar otra persona'),
     h('button', { class: 'btn', onclick: () => go('inicio') }, 'Volver al inicio'), deshacer) };
 };
 
@@ -379,7 +334,7 @@ VISTAS.personas = () => {
     L.sort((a, b) => b.creado - a.creado);
     lista.replaceChildren(...(L.length ? L.map(tarjeta) : [h('div', { class: 'vacio' }, ico('personas'),
       h('p', {}, q ? 'No encontramos a nadie con eso.' : F.filtro === 'todos' ? 'Aún no hay personas registradas.' : 'No hay nadie en esta lista.'),
-      !q && F.filtro === 'todos' && h('button', { class: 'btn prim', onclick: () => go(M.rapido ? 'rapido' : 'registrar') }, ico('mas2'), 'Registrar persona'))]));
+      !q && F.filtro === 'todos' && h('button', { class: 'btn prim', onclick: () => go('registrar') }, ico('mas2'), 'Registrar persona'))]));
     chips.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === F.filtro)));
     info.replaceChildren(...[`${L.length} persona${L.length === 1 ? '' : 's'}` + (actividades.length > 1 ? ` · ${F.todas ? 'todas las actividades' : act.nombre} ` : ''),
       actividades.length > 1 && h('a', { href: '#', style: 'color:var(--pet);font-weight:700', onclick: e => { e.preventDefault(); F.todas = !F.todas; pintar(); } }, F.todas ? '(solo esta)' : '(ver todas)')].filter(Boolean));
@@ -478,17 +433,15 @@ VISTAS.mas = () => {
       h('div', {}, h('a', { href: '#', style: 'color:var(--pet);font-weight:700', onclick: e => { e.preventDefault(); cambiarNombre(); } }, 'Cambiar mi nombre'))),
     h('h3', {}, 'Actividad'),
     fila('bandera', actividadActual().nombre, actividades.length > 1 ? 'Toca para cambiar' : 'Toca para ver o crear otra', elegirActividad),
-    h('h3', {}, nubeActiva() ? 'Datos en internet' : 'Datos'),
-    nubeActiva() && fila('subir', 'Actualizar ahora', nPend() ? `${nPend()} por subir` : 'Nada por subir', manual),
-    fila('bajar', 'Copia en archivo', 'Por si acaso: un archivo para guardar o enviar por WhatsApp', exportarRespaldo),
-    fila('subir', 'Abrir un respaldo', 'Une los datos de otro teléfono con los de este', () => arch.click()),
-    fila('tabla', 'Planilla para Excel', 'Lista de personas en formato CSV', exportarCSV), arch,
+    h('h3', {}, 'Descargar los datos'),
+    fila('tabla', 'Descargar lista de personas', 'Un archivo para Excel con todas las personas. Elige «Guardar en Archivos» o envíalo por WhatsApp.', exportarCSV),
+    nubeActiva() && fila('subir', 'Actualizar ahora', nPend() ? `${nPend()} por subir` : 'Trae lo que anotaron los demás y sube lo tuyo', manual),
+    h('details', { class: 'avanzado' }, h('summary', {}, 'Copias de seguridad'),
+      fila('bajar', 'Guardar una copia', 'Un archivo para guardar por si acaso', exportarRespaldo),
+      fila('subir', 'Abrir una copia', 'Une los datos de un archivo con los de este teléfono', () => arch.click())), arch,
     h('h3', {}, 'Cómo se ve'),
     h('div', { class: 'tam' }, [[1, 'Letra normal'], [2, 'Grande'], [3, 'Muy grande']].map(([n, t]) =>
       h('button', { 'aria-pressed': String((M.letra || 1) === n), style: `font-size:${[1, 1.15, 1.3][n - 1]}rem`, onclick: async () => { await ajuste('letra', n); aplicarLetra(); go('mas'); } }, t))),
-    h('div', { style: 'height:.8rem' }),
-    h('button', { class: 'opcion', 'aria-pressed': String(!!M.rapido), onclick: async e => { const on = !M.rapido; await ajuste('rapido', on); e.currentTarget.setAttribute('aria-pressed', String(on)); } },
-      h('span', { class: 'caja' }, ico('tic')), h('span', {}, 'Registro rápido (una sola pantalla)')),
     h('h3', {}, 'Ayuda'),
     fila('ayuda', '¿Cómo uso Pesca?', null, ayuda),
     h('p', { class: 'suave centro', style: 'margin-top:1.5rem' }, `Pesca · versión ${VERSION} · funciona sin internet`)) };
@@ -561,16 +514,15 @@ async function mezclarNube(d) {
 }
 let bajando = false;
 async function bajar(avisar) {
-  if (!nubeActiva() || bajando || !navigator.onLine || !M.codigo) return false;
+  if (!nubeActiva() || bajando || !navigator.onLine) return false;
   bajando = true;
   try {
-    const d = await bajarTodo(M.codigo, M.cursorNube || 0);
+    const d = await bajarTodo(M.cursorNube || 0);
     const antes = personas.length; await mezclarNube(d);
     if (cur && ['inicio', 'personas'].includes(cur.nombre) && personas.length !== antes) go(cur.nombre);
     return true;
   } catch (e) {
-    if (e.message === 'codigo') { await ajuste('codigo', ''); go('acceso'); }
-    else if (avisar === true) aviso('No se pudo actualizar. Revisa tu señal.');
+    if (avisar === true) aviso('No se pudo actualizar. Revisa tu señal.');
     return false;
   } finally { bajando = false; }
 }
@@ -636,6 +588,7 @@ async function importar(file) {
   } catch (e) { aviso('Ese archivo no es un respaldo de Pesca'); }
 }
 async function exportarCSV() {
+  await bajar();
   const q = s => '"' + String(s ?? '').replace(/"/g, '""') + '"';
   const cab = ['Actividad', 'Nombre', 'Apellido', 'Teléfono', 'Dirección', 'Referencia', 'Latitud', 'Longitud', 'Necesidades', 'Estado', 'Nota', 'Registrado por', 'Fecha registro', 'N° visitas', 'Última visita'];
   const filas = vivas().sort((a, b) => a.creado - b.creado).map(p => {
@@ -673,5 +626,5 @@ async function exportarCSV() {
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r.update().catch(() => {}); });
     }).catch(() => {});
   }
-  if (nubeActiva() && !M.codigo) go('acceso'); else { go(M.nombre ? 'inicio' : 'bienvenida'); bajar(); }
+  go(M.nombre ? 'inicio' : 'bienvenida'); bajar();
 })();
