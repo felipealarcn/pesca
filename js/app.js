@@ -1,6 +1,6 @@
 import * as DB from './db.js';
-import { nubeActiva, subirLote } from './nube.js';
-const VERSION = '1.5';
+import { nubeActiva, subirLote, bajarTodo } from './nube.js';
+const VERSION = '1.6';
 
 /* ---------- utilidades ---------- */
 const $app = document.getElementById('app');
@@ -201,6 +201,33 @@ async function guardarConDuplicados(d) {
 
 /* ---------- vistas ---------- */
 const VISTAS = {};
+
+VISTAS.acceso = () => {
+  const inp = h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off', placeholder: 'Código', enterkeyhint: 'go', 'aria-label': 'Código de la iglesia', style: 'text-align:center;letter-spacing:.4em;font-size:1.4rem' });
+  const btn = h('button', { class: 'btn prim' }, 'Entrar');
+  const entrar = async () => {
+    const c = inp.value.trim(); if (!c) { aviso('Escribe el código'); inp.focus(); return; }
+    if (!navigator.onLine) { aviso('Necesitas internet solo esta primera vez.'); return; }
+    btn.disabled = true; btn.textContent = 'Revisando…';
+    try {
+      const d = await bajarTodo(c, 0);
+      await ajuste('codigo', c); await mezclarNube(d);
+      if (nubeActiva() && !M.codigo) go('acceso'); else { go(M.nombre ? 'inicio' : 'bienvenida'); bajar(); }
+    } catch (e) {
+      btn.disabled = false; btn.textContent = 'Entrar';
+      aviso(e.message === 'codigo' ? 'Ese código no es correcto.' : e.message === 'bloqueado' ? 'Demasiados intentos. Espera unos minutos.' : 'No hay conexión. Intenta de nuevo.');
+      inp.select();
+    }
+  };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
+  btn.addEventListener('click', entrar);
+  return { titulo: 'Pesca', tabs: false, body: h('div', { class: 'bienvenida' },
+    h('img', { src: 'icons/icon-v3-512.png', alt: 'Logo de Pesca' }),
+    h('h2', {}, 'Solo para la iglesia'),
+    h('p', {}, 'Escribe el código que te dieron para entrar.'),
+    h('div', { style: 'text-align:left;margin-top:1.2rem' }, inp), btn,
+    h('p', { class: 'suave' }, 'Se pide una sola vez. Después funciona sin internet.')) };
+};
 
 VISTAS.bienvenida = () => {
   const inp = h('input', { type: 'text', autocomplete: 'given-name', placeholder: 'Tu nombre', enterkeyhint: 'go' });
@@ -517,6 +544,36 @@ async function sincronizar(avisar) {
   catch (e) { fallo = true; if (avisar === true) aviso('No se pudo subir. Revisa tu señal e intenta de nuevo.'); }
   subiendo = false; repintar();
 }
+async function mezclarNube(d) {
+  const mezclar = async (store, entrantes, actuales) => {
+    for (const x of entrantes || []) {
+      const ya = actuales.find(y => y.id === x.id);
+      if (!ya || (x.actualizado || 0) > (ya.actualizado || 0)) await DB.poner(store, x);
+    }
+  };
+  await mezclar('actividades', d.actividades, actividades);
+  await mezclar('personas', d.personas, personas);
+  const muertas = new Set([...(d.personas || []), ...personas].filter(p => p.eliminado).map(p => p.id));
+  await mezclar('visitas', (d.visitas || []).filter(v => !muertas.has(v.personaId)), visitas);
+  const mx = Math.max(M.cursorNube || 0, ...[...(d.personas || []), ...(d.visitas || []), ...(d.actividades || [])].map(x => x.actualizado || 0));
+  await ajuste('cursorNube', mx);
+  await cargar();
+}
+let bajando = false;
+async function bajar(avisar) {
+  if (!nubeActiva() || bajando || !navigator.onLine || !M.codigo) return false;
+  bajando = true;
+  try {
+    const d = await bajarTodo(M.codigo, M.cursorNube || 0);
+    const antes = personas.length; await mezclarNube(d);
+    if (cur && ['inicio', 'personas'].includes(cur.nombre) && personas.length !== antes) go(cur.nombre);
+    return true;
+  } catch (e) {
+    if (e.message === 'codigo') { await ajuste('codigo', ''); go('acceso'); }
+    else if (avisar === true) aviso('No se pudo actualizar. Revisa tu señal.');
+    return false;
+  } finally { bajando = false; }
+}
 function botonSync() {
   if (!nubeActiva()) return null;
   const n = nPend();
@@ -529,13 +586,13 @@ function botonSync() {
 function manual() {
   const n = nPend();
   if (!navigator.onLine) { aviso(n ? 'Sin internet por ahora. Se subirá solo cuando vuelva.' : 'Sin internet, pero no hay nada pendiente.'); return; }
-  if (!n) { aviso('Todo al día. Nada por actualizar.'); return; }
-  sincronizar(true);
+  if (!n) { bajar(true).then(ok => { if (ok) aviso('Todo al día ✓'); }); return; }
+  sincronizar(true).then(() => bajar());
 }
-window.addEventListener('online', () => { repintar(); sincronizar(); });
+window.addEventListener('online', () => { repintar(); sincronizar().then(() => bajar()); });
 window.addEventListener('offline', repintar);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sincronizar(); });
-setInterval(() => sincronizar(), 120000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sincronizar().then(() => bajar()); });
+setInterval(() => sincronizar().then(() => bajar()), 120000);
 
 /* ---------- respaldo en archivo (extra), importación y planilla ---------- */
 const pendientesArchivo = () => {
@@ -616,5 +673,5 @@ async function exportarCSV() {
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r.update().catch(() => {}); });
     }).catch(() => {});
   }
-  go(M.nombre ? 'inicio' : 'bienvenida');
+  if (nubeActiva() && !M.codigo) go('acceso'); else { go(M.nombre ? 'inicio' : 'bienvenida'); bajar(); }
 })();
