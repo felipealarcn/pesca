@@ -1,6 +1,6 @@
-const CACHE = 'pesca-v10';
+const CACHE = 'pesca-v12';
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/db.js', 'js/nube.js', 'manifest.webmanifest',
-  'icons/icon-v3.svg', 'icons/icon-v3-192.png', 'icons/icon-v3-512.png', 'icons/ios-v3.png'];
+  'icons/icon-v4.svg', 'icons/icon-v4-192.png', 'icons/icon-v4-512.png', 'icons/ios-v4.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });

@@ -1,7 +1,7 @@
-"""Logo de Pesca v3: ichthys clásico (dos arcos que se cruzan), blanco sobre azul. Uso: python3 generar-logo.py <carpeta_icons>"""
+"""Logo de Pesca v4: ichthys clásico (dos arcos que se cruzan), blanco sobre azul. Uso: python3 generar-logo.py <carpeta_icons>"""
 import sys, os
 from PIL import Image, ImageDraw
-BG, FG = "#1F5FBF", "#FFFFFF"
+BG, FG = "#194F90", "#FFFFFF"
 SW = 30
 DX = -6  # centrado óptico
 A = ((106,176),(250,376),(414,256))   # arco que baja desde arriba-izquierda hasta la nariz
@@ -18,6 +18,6 @@ def png(size,path):
             x,y=q(p,t/1600); x=(x+DX)*k; y*=k; d.ellipse([x-r,y-r,x+r,y+r],fill=FG)
     im.resize((size,size),Image.LANCZOS).save(path)
 out=sys.argv[1]; os.makedirs(out,exist_ok=True)
-open(f"{out}/icon-v3.svg","w").write(svg())
-png(512,f"{out}/icon-v3-512.png"); png(192,f"{out}/icon-v3-192.png"); png(180,f"{out}/ios-v3.png")
+open(f"{out}/icon-v4.svg","w").write(svg())
+png(512,f"{out}/icon-v4-512.png"); png(192,f"{out}/icon-v4-192.png"); png(180,f"{out}/ios-v4.png")
 print("ok")

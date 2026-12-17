@@ -1,6 +1,6 @@
 import * as DB from './db.js';
 import { nubeActiva, subirLote, bajarTodo } from './nube.js';
-const VERSION = '1.7';
+const VERSION = '1.8';
 
 /* ---------- utilidades ---------- */
 const $app = document.getElementById('app');
@@ -125,7 +125,7 @@ function go(nombre, arg) {
   // encabezado
   $top.replaceChildren(h('div', { class: 'barra' },
     v.back ? h('button', { class: 'atras', onclick: () => v.back(), 'aria-label': 'Volver' }, ico('atras'), 'Atrás')
-           : h('img', { src: 'icons/icon-v3-192.png', alt: '' }),
+           : h('img', { src: 'icons/icon-v4-192.png', alt: '' }),
     h('h1', {}, v.titulo || 'Pesca')));
   const fl = $top.querySelector('.atras svg'); if (fl) fl.style.cssText = 'width:1.4rem;height:1.4rem';
   // pestañas
@@ -166,7 +166,7 @@ function dictado(area) {
 const necesidadesUI = d => h('div', {}, NECES.map(([k, t]) => opcion(t, d.necesidades.includes(k), on => {
   d.necesidades = on ? [...d.necesidades, k] : d.necesidades.filter(x => x !== k);
 })));
-const nuevoBorrador = () => ({ nombre: '', apellido: '', telefono: '', sinTel: false, direccion: '', referencia: '', lat: null, lng: null, necesidades: [], nota: '', consent: false });
+const nuevoBorrador = () => ({ nombre: '', apellido: '', telefono: '', sinTel: false, direccion: '', referencia: '', lat: null, lng: null, necesidades: [], nota: '' });
 
 async function crearPersona(d) {
   const ahora = Date.now();
@@ -210,7 +210,7 @@ VISTAS.bienvenida = () => {
   };
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
   return { titulo: 'Pesca', tabs: false, body: h('div', { class: 'bienvenida' },
-    h('img', { src: 'icons/icon-v3-512.png', alt: 'Logo de Pesca' }),
+    h('img', { src: 'icons/icon-v4-512.png', alt: 'Logo de Pesca' }),
     h('h2', {}, 'Bienvenido a Pesca'),
     h('p', {}, 'Aquí anotamos a las personas que quieren ser visitadas o acercarse a la iglesia.'),
     h('p', { class: 'suave' }, 'Todo se guarda en este teléfono, aunque no tengas internet.'),
@@ -250,7 +250,7 @@ VISTAS.registrar = () => {
     cont.replaceChildren(
       h('div', { class: 'progreso', 'aria-label': `Paso ${paso + 1} de ${TOTAL}` }, [...Array(TOTAL)].map((_, i) => h('i', { class: i <= paso ? 'on' : '' }))),
       h('div', { class: 'suave' }, `Paso ${paso + 1} de ${TOTAL}`),
-      h('h2', {}, titulo), ayuda && h('p', { class: 'suave' }, ayuda), contenido,
+      h('h2', {}, titulo), ayuda ? h('p', { class: 'suave' }, ayuda) : '', contenido,
       h('div', { class: 'pie pila' }, h('button', { class: 'btn prim', onclick: sig }, textoSig),
         paso > 0 && h('button', { class: 'btn', onclick: volver }, 'Atrás')));
     const ult = [...cont.querySelectorAll('input[type=text],input[type=tel]')].pop();
@@ -287,11 +287,9 @@ VISTAS.registrar = () => {
     } else {
       const nota = h('textarea', { placeholder: 'Ej: pidió oración por su hija; prefiere visita en la tarde' }); nota.value = d.nota;
       marco('Último paso', null, h('div', {},
-        campo('Nota (opcional)', nota), dictado(nota), h('div', { style: 'height:1rem' }),
-        opcion('La persona aceptó que guardemos sus datos y la contactemos.', d.consent, on => { d.consent = on; })),
+        campo('Nota (opcional)', nota), dictado(nota)),
       async ev => {
         d.nota = nota.value;
-        if (!d.consent) { aviso('Pídele permiso a la persona y marca la casilla'); return; }
         ev.currentTarget.disabled = true; await guardarConDuplicados(d);
       }, 'Guardar');
     }
@@ -450,7 +448,6 @@ VISTAS.mas = () => {
 function ayuda() {
   const pasos = [
     ['Registrar', 'En Inicio, toca el botón grande «Registrar persona». Responde una pregunta por pantalla.'],
-    ['Permiso', 'Antes de guardar, pregúntale a la persona si nos permite anotar sus datos y contactarla.'],
     ['Sin internet', 'No pasa nada: todo se guarda en tu teléfono.'],
     ['Visitar', 'En Personas, toca un nombre para llamar, escribir por WhatsApp o ver cómo llegar. Luego anota la visita.'],
     ['Respaldo', 'Los datos se guardan solos en tu teléfono. Cuando haya internet, se suben solos; no tienes que hacer nada.'],

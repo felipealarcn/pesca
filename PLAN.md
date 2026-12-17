@@ -49,7 +49,7 @@ Arriba: nombre de la actividad activa (ej. "Chiloé 2026") y un indicador verde/
    - Necesita ayuda (alimentos, salud, otra)
    - Solo dejó sus datos
 
-Después: nota libre (con **dictado por voz**), foto opcional, y la casilla *"La persona aceptó que guardemos sus datos y la contactemos"* (obligatoria).
+Después: nota libre (con **dictado por voz**), foto opcional. Sin casilla de consentimiento (se quitó el 17/12/2026: enredaba a la gente mayor; se asume que la persona sabe que anotamos sus datos).
 
 Pantalla final: **"Guardado ✓"** con botones *Registrar otra* / *Volver*. Siempre se puede **deshacer** durante 10 segundos.
 
@@ -100,14 +100,14 @@ Actividad activa, sincronización y respaldo, modo rápido, tamaño de letra, PI
 - **Supabase** (gratis, Postgres, ya lo usaste en filadelfia-app): tablas `actividades`, `personas`, `visitas`, `equipo`.
 - Reglas de seguridad por fila: el voluntario solo ve lo suyo, el coordinador todo.
 - Datos cifrados en tránsito; sin analítica ni terceros.
-- **Plan de privacidad (importante):** Chile exige consentimiento para guardar datos personales. La app guarda el consentimiento por persona, permite **borrar a alguien si lo pide**, y no se publica nada abierto. Convendría que el pastor designe a un responsable de los datos.
+- **Plan de privacidad (importante):** Chile exige consentimiento para guardar datos personales. El consentimiento se asume (sin casilla desde v1.8); la app permite **borrar a alguien si lo pide**, y no se publica nada abierto. Convendría que el pastor designe a un responsable de los datos.
 
 ## 7. Tecnología (coherente con Cancionero y la app de la iglesia)
 
 - **PWA** en HTML/CSS/JS sin build, instalable desde Safari/Chrome ("Añadir a inicio"), sin App Store ni cuenta de pago.
 - **IndexedDB** + service worker para offline; **Supabase** para la nube.
 - Publicada en GitHub Pages (repo propio) como las otras.
-- Carpeta de trabajo: `Felipe/Proyectos/Pesca`.
+- Carpeta de trabajo: `Filadelfia/Apps/Pesca`.
 
 ## 8. Marca y diseño
 
